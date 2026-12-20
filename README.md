@@ -1,74 +1,75 @@
-# My-First MLOps
+# Iris Model Serving: Reproducible MLOps Demo
 
-This repository demonstrates a tiny reproducible MLOps flow:
-1. Train a small model (`train.py`) — writes `artifacts/model.pkl` and `artifacts/metrics.json`
-2. Run predictions from the command line with `run_model.py --input "[5.1,3.5,1.4,0.2]"`
-3. Start a minimal Flask app with `python src/app.py` that serves `/predict`
-4. Build a Docker image with `docker build -t first-mlops .`
-5. CI trains the model and uploads artifacts
+[![CI](https://github.com/ervishal/my-first-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/ervishal/my-first-mlops/actions/workflows/ci.yml)
 
-## Quick start (local)
-1. Create and activate a venv (example using python 3.13 or 3.11):
-    python -m venv .venv
-    source .venv/bin/activate
+A compact end-to-end MLOps example: train a scikit-learn classifier, persist its model and evaluation metric, load it in a Flask prediction API, and package the service with Docker.
 
-2. Install dependencies:
-    pip install --upgrade pip setuptools wheel
-    pip install -r requirements.txt
+## What this demonstrates
 
-3. Train the model:
-    python train.py
+- Deterministic train/test split for the Iris classification example
+- Model artifact and held-out test accuracy written to `artifacts/`
+- Command-line inference and HTTP inference
+- GitHub Actions training on Python 3.10.8 and 3.11, with generated artifacts uploaded per run
+- Docker packaging for the Flask service
 
-4. Run a single prediction from CLI:
-    python run_model.py --input "[5.1, 3.5, 1.4, 0.2]"
+## Run locally
 
-5. Start the API:
-    python src/app.py
-   Then test:
-    curl -X POST "http://127.0.0.1:5000/predict" -H "Content-Type: application/json" -d '{"features":[5.1,3.5,1.4,0.2]}'
-
-## Docker Setup, Build & Troubleshooting Guide
-
-### 1. Build the Docker Image
-
-Build using modern BuildKit syntax:
+Requires Python 3.10 or 3.11.
 
 ```bash
-DOCKER_BUILDKIT=1 docker build -t hello-mlops:latest .
+python -m venv .venv
+# Linux/macOS
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 
-Ensure a .dockerignore file exists in the root to keep build context small and fast:
+python -m pip install -r requirements.txt
+python train.py
+```
 
-Plaintext
-.git
-.github
-__pycache__
-*.pyc
-.venv/
-venv/
-*.egg-info
-.pytest_cache
+Training writes `artifacts/model.pkl` and `artifacts/metrics.json`. The metric is accuracy on the held-out test split; it is a demonstration result, not a production benchmark.
 
-3. Troubleshooting & Common Fixes
-Issue A: Temporary failure in name resolution during pip install (WSL2 DNS Issue)
-Diagnosis:
-Verify container DNS resolution and reachability:
+Run a prediction:
 
-Bash
-docker run --rm alpine nslookup pypi.org
-docker run --rm alpine cat /etc/resolv.conf
+```bash
+python run_model.py --input "[5.1, 3.5, 1.4, 0.2]"
+```
 
-Fix Option 3 (Static DNS in WSL Ubuntu):
-If using standard legacy NAT, disable auto-generation in /etc/wsl.conf:
+Start the API:
 
-Ini, TOML
-[network]
-generateResolvConf = false
-Then set static nameservers:
+```bash
+python app.py
+```
 
-Bash
-sudo rm -f /etc/resolv.conf
-sudo bash -c 'cat << EOF > /etc/resolv.conf
-nameserver 1.1.1.1
-nameserver 8.8.8.8
-EOF'
+The service listens on port 5001. Check health and send a prediction:
 
+```bash
+curl http://127.0.0.1:5001/health
+curl -X POST http://127.0.0.1:5001/predict \
+  -H "Content-Type: application/json" \
+  -d '{"features":[5.1,3.5,1.4,0.2]}'
+```
+
+The prediction response contains the predicted Iris class as an integer (0, 1, or 2). The health endpoint confirms that the process is responding; it does not check model quality.
+
+## Run with Docker
+
+```bash
+docker build -t first-mlops .
+docker run --rm -p 5001:5001 first-mlops
+```
+
+Then call the same health and prediction endpoints above.
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| `train.py` | Train the classifier and write model plus metric |
+| `run_model.py` | Load the saved model and predict from JSON features |
+| `app.py` | Flask health and prediction endpoints |
+| `Dockerfile` | Package and run the API on port 5001 |
+| `.github/workflows/ci.yml` | Train on the configured Python versions and upload artifacts |
+
+## Scope
+
+This is a learning and portfolio demo using scikit-learn's built-in Iris dataset. It illustrates a small reproducible workflow; it does not include a model registry, external data store, authentication, drift monitoring, or production deployment.
