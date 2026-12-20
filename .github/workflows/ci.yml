@@ -1,4 +1,4 @@
-name: CI - Train and save the model
+name: CI - Train and test the model
 
 on:
     push:
@@ -10,11 +10,11 @@ on:
 
 jobs:
   matrix-pip:
-    name: Train and Save the model
+    name: Train and test the model
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: [3.10.8, 3.11]
+        python: ['3.11', '3.12']
 
     steps:
         - name: Checkout python repo
@@ -35,6 +35,9 @@ jobs:
           run: |
               python train.py
               ls -la artifacts
+
+        - name: Test the prediction API
+          run: python -m unittest -v
 
         - name: Upload artifacts
           uses: actions/upload-artifact@v5

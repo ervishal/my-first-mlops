@@ -9,12 +9,12 @@ A compact end-to-end MLOps example: train a scikit-learn classifier, persist its
 - Deterministic train/test split for the Iris classification example
 - Model artifact and held-out test accuracy written to `artifacts/`
 - Command-line inference and HTTP inference
-- GitHub Actions training on Python 3.10.8 and 3.11, with generated artifacts uploaded per run
+- GitHub Actions training and API regression tests on Python 3.11 and 3.12, with generated artifacts uploaded per run
 - Docker packaging for the Flask service
 
 ## Run locally
 
-Requires Python 3.10 or 3.11.
+Use Python 3.11 or 3.12. The Docker image uses Python 3.12.
 
 ```bash
 python -m venv .venv
@@ -51,6 +51,14 @@ curl -X POST http://127.0.0.1:5001/predict \
 
 The prediction response contains the predicted Iris class as an integer (0, 1, or 2). The health endpoint confirms that the process is responding; it does not check model quality.
 
+The `features` array must contain four finite numbers (sepal length, sepal width, petal length, petal width, in centimeters). Invalid JSON or features return a JSON error with HTTP 400. A non-JSON content type returns HTTP 415.
+
+Run the API regression tests after training:
+
+```bash
+python -m unittest -v
+```
+
 ## Run with Docker
 
 ```bash
@@ -68,7 +76,8 @@ Then call the same health and prediction endpoints above.
 | `run_model.py` | Load the saved model and predict from JSON features |
 | `app.py` | Flask health and prediction endpoints |
 | `Dockerfile` | Package and run the API on port 5001 |
-| `.github/workflows/ci.yml` | Train on the configured Python versions and upload artifacts |
+| `test_app.py` | Check health, prediction, and invalid request handling |
+| `.github/workflows/ci.yml` | Train and test on the configured Python versions, then upload artifacts |
 
 ## Scope
 
